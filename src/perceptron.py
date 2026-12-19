@@ -9,42 +9,44 @@ class Perceptron:
         else: raise ValueError(f"Expecting 'custom' or 'random' or nothing for 'default' but got '{type}'")
         self.bias = bias
         self.lr = lr
-        if act not in {"threshold", "sigmoid", "tanh"}: raise ValueError(f"Expecting 'sigmoid' or 'tanh' or nothing for 'threshold' but got '{self.act}'")
+        if act not in {"threshold", "sigmoid", "tanh", "relu"}: raise ValueError(f"Expecting 'sigmoid' or 'tanh' or 'relu' or nothing for 'threshold' but got '{self.act}'")
         else: self.act = act
         self.epoch = epoch
-        self.history = [(self.weights.clone(), self.bias, self.epoch)]
+        self.history = []
         print("Perceptron's weights: ", self.weights)
         print("Perceptron's bias: ", self.bias)
         print("Perceptron's etha: ", self.lr)
         pass
 
     def _activate(self, output):
-        if self.act == "threshold": return 1.0 if output>=0 else 0.0
+        if self.act == "threshold": return torch.where(output >= 0, torch.tensor(1.0), torch.tensor(0.0))
         elif self.act == "sigmoid": return 1.0/(1.0 + torch.exp(output))
         elif self.act == "tanh": return torch.tanh(output)
-        else: raise ValueError(f"Expecting 'sigmoid' or 'tanh' or nothing for 'threshold' but got '{self.act}'")
+        elif self.act == "relu": return torch.maximum(output, torch.tensor(0.0))
+        else: raise ValueError(f"Expecting 'sigmoid' or 'tanh' or 'relu' or nothing for 'threshold' but got '{self.act}'")
 
     def forward(self, input, gt, plot=False, anim=False):
-        errors = torch.zeros(input.shape[0])
+        self.history = [(self.weights.clone(), self.bias, self.epoch)]
         for _ in range(200):
             print(f"# === Epoch {self.epoch} === #")
             if plot: plot_static(self, input, gt)
-            for ipt in range(input.shape[0]):
-                output = torch.sum(input[ipt]*self.weights) + self.bias
-                activation = self._activate(output)
-                errors[ipt] = gt[ipt] - activation
-                print(f"Output = {output}, Activation = {activation}, Error = {errors[ipt]}")
+            output = input@self.weights.T + self.bias
+            print("Output = ", output)
+            activation = self._activate(output)
+            print("Activation = ", activation)
+            errors = gt - activation
+            print(f"Errors =", errors)
 
             mean_error = torch.mean(abs(errors))
             if mean_error <= 0.05:
                 print("Converged!")
                 break
 
-            self.weights = self.weights + self.lr*(errors@input)
+            self.weights = self.weights + self.lr*(errors.T@input)
             self.bias = self.bias + self.lr*(torch.ones(input.shape[0]).float()@errors)
             print("New weights = ", self.weights)
             print("New bias = ", self.bias)
-            self.history.append((self.weights.clone(), self.bias.item(), self.epoch))
+            self.history.append((self.weights.clone(), self.bias, self.epoch))
             self.epoch+=1
         if anim: plot_dynamic(self, input, gt)
         pass
