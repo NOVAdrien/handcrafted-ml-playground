@@ -68,3 +68,25 @@ class Perceptron:
             self.epoch+=1
         if anim: plot_dynamic(self, input, gt_one_hot)
         pass
+
+class MLP:
+    def __init__(self, type="default", weights=[], bias=[], length=0, n_classes=None, lr=1e-1, act="threshold", epoch=0):
+        if type == "custom":
+            self.weights = weights
+            self.bias = bias
+        elif type == "random":
+            self.weights = [torch.randn(n_classes, length), torch.randn(n_classes, length)]
+            self.bias = [torch.randn(n_classes), torch.randn(n_classes)]
+        elif type == "default":
+            self.weights = [torch.ones(n_classes, length), torch.ones(n_classes, length)]
+            self.bias = [torch.zeros(n_classes), torch.zeros(n_classes)]
+        else: raise ValueError(f"Expecting 'custom' or 'random' or nothing for 'default' but got '{type}'")
+        self.lr = lr
+        if act not in {"threshold", "sigmoid", "tanh", "relu"}: raise ValueError(f"Expecting 'sigmoid' or 'tanh' or 'relu' or nothing for 'threshold' but got '{self.act}'")
+        self.act = act
+        self.epoch = epoch
+        self.history = []
+        print("Perceptron's weights: ", self.weights)
+        print("Perceptron's bias: ", self.bias)
+        print("Perceptron's etha: ", self.lr)
+        pass
