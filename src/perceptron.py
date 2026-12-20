@@ -1,5 +1,6 @@
 import torch
 from src.plots import plot_static, plot_dynamic
+import torch.nn.functional as F
 
 class Perceptron:
     def __init__(self, weights=None, type="default", length=0, bias=0.0, lr=1e-1, act="threshold", epoch=0):
@@ -27,14 +28,23 @@ class Perceptron:
 
     def forward(self, input, gt, tol=None, tol_type=None, plot=False, anim=False):
         self.history = [(self.weights.clone(), self.bias, self.epoch)]
+        gt_one_hot = F.one_hot(gt.long(), num_classes=self.bias.shape[0]).float()
+        # print(f"GT one-hot encoding =", gt_one_hot)
         for _ in range(200):
             print(f"# === Epoch {self.epoch} === #")
-            if plot: plot_static(self, input, gt)
+            if plot: plot_static(self, input, gt_one_hot)
             output = input@self.weights.T + self.bias
-            print("Output = ", output)
-            activation = self._activate(output)
-            print("Activation = ", activation)
-            errors = gt - activation
+            # print("Output = ", output)
+            # activation = self._activate(output)
+            # print("Activation = ", activation)
+            # errors = gt - activation
+            # print(f"Errors =", errors)
+
+            softmax = torch.softmax(output, dim=1)
+            # print("Softmax =", softmax)
+            pred_class = torch.argmax(softmax, dim=1)
+            # print("Prediction class =", pred_class)
+            errors = gt_one_hot - softmax
             print(f"Errors =", errors)
 
             if tol is not None and tol_type is not None:
@@ -47,9 +57,9 @@ class Perceptron:
 
             self.weights = self.weights + self.lr*(errors.T@input)
             self.bias = self.bias + self.lr*(torch.ones(input.shape[0]).float()@errors)
-            print("New weights = ", self.weights)
-            print("New bias = ", self.bias)
+            # print("New weights = ", self.weights)
+            # print("New bias = ", self.bias)
             self.history.append((self.weights.clone(), self.bias, self.epoch))
             self.epoch+=1
-        if anim: plot_dynamic(self, input, gt)
+        if anim: plot_dynamic(self, input, gt_one_hot)
         pass
