@@ -25,7 +25,7 @@ class Perceptron:
         elif self.act == "relu": return torch.maximum(output, torch.tensor(0.0))
         else: raise ValueError(f"Expecting 'sigmoid' or 'tanh' or 'relu' or nothing for 'threshold' but got '{self.act}'")
 
-    def forward(self, input, gt, plot=False, anim=False):
+    def forward(self, input, gt, tol=None, tol_type=None, plot=False, anim=False):
         self.history = [(self.weights.clone(), self.bias, self.epoch)]
         for _ in range(200):
             print(f"# === Epoch {self.epoch} === #")
@@ -37,10 +37,13 @@ class Perceptron:
             errors = gt - activation
             print(f"Errors =", errors)
 
-            mean_error = torch.mean(abs(errors))
-            if mean_error <= 0.05:
-                print("Converged!")
-                break
+            if tol is not None and tol_type is not None:
+                if tol_type == "mean" and torch.mean(abs(errors)) <= tol:
+                    print("Converged!")
+                    break
+                elif tol_type == "max" and torch.max(abs(errors)) <= tol:
+                    print("Converged!")
+                    break
 
             self.weights = self.weights + self.lr*(errors.T@input)
             self.bias = self.bias + self.lr*(torch.ones(input.shape[0]).float()@errors)
