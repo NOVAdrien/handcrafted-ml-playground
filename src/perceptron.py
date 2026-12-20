@@ -3,15 +3,20 @@ from src.plots import plot_static, plot_dynamic
 import torch.nn.functional as F
 
 class Perceptron:
-    def __init__(self, weights=None, type="default", length=0, bias=0.0, lr=1e-1, act="threshold", epoch=0):
-        if type == "custom": self.weights = weights
-        elif type == "random": self.weights = torch.rand(length)
-        elif type == "default": self.weights = torch.tensor([1.0, 2.0])
+    def __init__(self, type="default", weights=None, bias=None, length=0, n_classes=None, lr=1e-1, act="threshold", epoch=0):
+        if type == "custom":
+            self.weights = weights
+            self.bias = bias
+        elif type == "random":
+            self.weights = torch.randn(n_classes, length)
+            self.bias = torch.randn(n_classes)
+        elif type == "default":
+            self.weights = torch.ones(n_classes, length)
+            self.bias = torch.zeros(n_classes)
         else: raise ValueError(f"Expecting 'custom' or 'random' or nothing for 'default' but got '{type}'")
-        self.bias = bias
         self.lr = lr
         if act not in {"threshold", "sigmoid", "tanh", "relu"}: raise ValueError(f"Expecting 'sigmoid' or 'tanh' or 'relu' or nothing for 'threshold' but got '{self.act}'")
-        else: self.act = act
+        self.act = act
         self.epoch = epoch
         self.history = []
         print("Perceptron's weights: ", self.weights)
