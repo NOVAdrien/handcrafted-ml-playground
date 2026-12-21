@@ -50,7 +50,7 @@ def plot_dynamic(p, input_data, gt, interval=300, xlim=(0, 4), ylim=(0, 4)):
     def update(frame):
         ax.clear()
         w, b, ep = p.history[frame]
-        _draw_frontiers(ax, input_data, gt, w, b, ep, xlim, ylim)
+        _draw_frontiers(ax, input_data, gt, w[0], b[0], ep, xlim, ylim)
 
     ani = animation.FuncAnimation(fig=fig, func=update, frames=len(p.history), interval=interval)
     plt.close(fig)
