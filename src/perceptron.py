@@ -64,7 +64,7 @@ class Perceptron:
             self.bias = self.bias + self.lr*(torch.ones(input.shape[0]).float()@errors)
             # print("New weights = ", self.weights)
             # print("New bias = ", self.bias)
-            self.history.append((self.weights.clone(), self.bias, self.epoch))
+            self.history.append((self.weights.clone(), self.bias.clone(), self.epoch))
             self.epoch+=1
         if anim: plot_dynamic(self, input, gt_one_hot)
         pass
@@ -167,3 +167,20 @@ class MLP:
             self.epoch+=1
         if anim: plot_dynamic(self, input, gt_one_hot)
         pass
+
+    def test(self, input):
+        output1 = input@self.weights[0].T + self.bias[0]
+        # print("Output1 = ", output1)
+        activation = self._activate(output1)
+        # print("Activation = ", activation)
+        # errors = gt - activation
+        # print(f"Errors =", errors)
+        output2 = activation@self.weights[1].T + self.bias[1]
+        # print("Output2 = ", output2)
+
+        softmax = torch.softmax(output2, dim=0)
+        # print("Softmax =", softmax)
+        pred_class = torch.argmax(softmax, dim=0)
+        # print("Prediction class =", pred_class)
+
+        return pred_class
