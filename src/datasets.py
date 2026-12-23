@@ -1,13 +1,13 @@
 import torch
 
-def get_single_point(seed=42):
-    torch.manual_seed(seed)
-    input = torch.tensor([[1.0, 2.0]])
-    gt = torch.tensor([2.0])
-    return input, gt
 
-def get_xor(seed=42):
-    torch.manual_seed(seed)
+def get_single_point():
+    inputs = torch.tensor([[1.0, 2.0]])
+    gt = torch.tensor([2.0])
+    return inputs, gt
+
+
+def get_xor():
     inputs = torch.tensor([
         [1.0, 1.0],
         [1.0, 2.0],
@@ -16,6 +16,7 @@ def get_xor(seed=42):
     ])
     gt = torch.tensor([0.0, 1.0, 1.0, 0.0])
     return inputs, gt
+
 
 def get_three_classes(n_per_class=20, seed=42):
     torch.manual_seed(seed)
