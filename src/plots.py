@@ -49,7 +49,7 @@ def plot_dynamic(p, inputs, gt, interval=300, xlim=(0, 4), ylim=(0, 4)):
 
     def update(frame):
         ax.clear()
-        w, b, ep = p.history[frame]
+        w, b, ep, l = p.history[frame]
         if isinstance(w, (list, tuple)):
             w_layer, b_layer = w[0], b[0]
         else:
@@ -82,3 +82,35 @@ def plot_contour(p, inputs, gt):
     plt.title("MLP XOR Frontier")
     plt.legend(loc="upper right")
     plt.show()
+
+def plot_loss(p):
+    epochs = []
+    losses = []
+    for step in range(len(p.history)):
+        _, _, ep, l = p.history[step]
+        if l is None:
+            continue
+        epochs.append(ep)
+        losses.append(l.item() if isinstance(l, torch.Tensor) else float(l))
+    fig, ax = plt.subplots(figsize=(8, 4))
+    ax.plot(epochs, losses, color="tab:blue", linewidth=2, label="CCE Loss")
+    ax.scatter(
+        epochs[-1],
+        losses[-1],
+        color="tab:red",
+        zorder=5,
+        label=f"Final: {losses[-1]:.4f} (Epoch {epochs[-1]})",
+    )
+
+    ax.set(
+        xlabel="Epoch",
+        ylabel="Loss",
+        title=f"Training Loss (CCE) (lr={p.lr})",
+        xlim=(epochs[0], epochs[-1]) if len(epochs) > 1 else None,
+        ylim=(0, max(losses) * 1.1),
+    )
+    ax.grid(True, linestyle="--", alpha=0.5)
+    ax.legend(loc="upper right")
+    plt.tight_layout()
+    plt.show()
+    pass
