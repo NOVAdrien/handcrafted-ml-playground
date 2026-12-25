@@ -45,16 +45,20 @@ class Perceptron:
 
 
 class MLP:
-    def __init__(self, mode="default", weights=None, bias=None, length=0, n_classes=None, lr=1e-1, act="threshold", epoch=0, loss=None):
+    def __init__(self, mode="default", layer_sizes=None, weights=None, bias=None, lr=1e-1, act="threshold", epoch=0, loss=None):
         if mode == "custom":
             self.weights = weights
             self.bias = bias
         elif mode == "random":
-            self.weights = [torch.randn(n_classes, length), torch.randn(n_classes, n_classes)]
-            self.bias = [torch.randn(n_classes), torch.randn(n_classes)]
+            if layer_sizes is None or len(layer_sizes) < 2:
+                raise ValueError("Provide layer_sizes with at least 2 entries")
+            self.weights = [torch.randn(out_dim, in_dim) for in_dim, out_dim in zip(layer_sizes[:-1], layer_sizes[1:])]
+            self.bias = [torch.randn(out_dim) for out_dim in layer_sizes[1:]]
         elif mode == "default":
-            self.weights = [torch.ones(n_classes, length), torch.ones(n_classes, n_classes)]
-            self.bias = [torch.zeros(n_classes), torch.zeros(n_classes)]
+            if layer_sizes is None or len(layer_sizes) < 2:
+                raise ValueError("Provide layer_sizes with at least 2 entries")
+            self.weights = [torch.ones(out_dim, in_dim) for in_dim, out_dim in zip(layer_sizes[:-1], layer_sizes[1:])]
+            self.bias = [torch.zeros(out_dim) for out_dim in layer_sizes[1:]]
         else:
             raise ValueError(f"Expecting 'custom' or 'random' or nothing for 'default' but got '{mode}'")
         self.lr = lr
@@ -88,49 +92,63 @@ class MLP:
         elif self.act == "threshold":
             raise ValueError("Threshold cannot learn via backprop!")
 
-    def train(self, inputs, gt, tol=None, plot=False, anim=False):
+    def _forward(self, inputs):
+        a = inputs
+        pre_activations = []
+        activations = [inputs]
+        nb_layers = len(self.weights)
+        for i, (w, b) in enumerate(zip(self.weights, self.bias)):
+            z = a @ w.T + b
+            pre_activations.append(z)
+            if i < nb_layers - 1:
+                a = self._activate(z)
+            else:
+                a = torch.softmax(z, dim=-1)
+            activations.append(a)
+        return activations, pre_activations
+
+    def _backward(self, pre_activations, activations, delta):
+        nb_samples = activations[0].shape[0]
+        nb_layers = len(self.weights)
+        dL_on_weights = [None] * nb_layers
+        dL_on_biases = [None] * nb_layers
+        for i in reversed(range(nb_layers)):
+            dL_on_weights[i] = (delta.T @ activations[i]) / nb_samples
+            dL_on_biases[i] = torch.mean(delta, dim=0)
+            if i > 0:
+                delta = (delta @ self.weights[i]) * self._activate_deriv(pre_activations[i - 1])
+        return dL_on_weights, dL_on_biases
+
+    def train(self, inputs, gt, epochs=100, tol=None, plot=False, anim=False):
         self.history = []
+        nb_samples = inputs.shape[0]
         gt_one_hot = F.one_hot(gt.long(), num_classes=self.bias[-1].shape[0]).float()
-        for _ in range(1500):
+        for _ in range(epochs):
             if plot:
                 plot_static(self, inputs, gt_one_hot)
-            output1 = inputs @ self.weights[0].T + self.bias[0]
-            activation = self._activate(output1)
-            output2 = activation @ self.weights[1].T + self.bias[1]
-            softmax = torch.softmax(output2, dim=1)
-            loss = -torch.sum(gt_one_hot * torch.log(softmax + 1e-8) / inputs.shape[0])
+            activations, pre_activations = self._forward(inputs)
+            softmax = activations[-1]
+            loss = -torch.sum(gt_one_hot * torch.log(softmax + 1e-8)) / nb_samples
             self.history.append((
                 [w.clone() for w in self.weights],
                 [b.clone() for b in self.bias],
                 self.epoch,
                 loss.item()
             ))
-            errors = softmax - gt_one_hot
             if tol is not None and loss.item() <= tol:
                 print("Converged!")
                 break
+            delta = softmax - gt_one_hot
+            dL_on_weights, dL_on_biases = self._backward(pre_activations, activations, delta)
 
-            dL_on_output2 = errors
-            dL_on_weight2 = (dL_on_output2.T @ activation) / inputs.shape[0]
-            dL_on_bias2 = torch.mean(dL_on_output2, dim=0)
+            for i in range(len(self.weights)):
+                self.weights[i] = self.weights[i] - self.lr * dL_on_weights[i]
+                self.bias[i] = self.bias[i] - self.lr * dL_on_biases[i]
 
-            dL_on_activation = dL_on_output2 @ self.weights[1]
-            dL_on_output1 = dL_on_activation * self._activate_deriv(output1)
-            dL_on_weight1 = (dL_on_output1.T @ inputs) / inputs.shape[0]
-            dL_on_bias1 = torch.mean(dL_on_output1, dim=0)
-
-            self.weights[1] = self.weights[1] - self.lr * dL_on_weight2
-            self.bias[1] = self.bias[1] - self.lr * dL_on_bias2
-            self.weights[0] = self.weights[0] - self.lr * dL_on_weight1
-            self.bias[0] = self.bias[0] - self.lr * dL_on_bias1
             self.epoch += 1
         if anim:
             plot_dynamic(self, inputs, gt_one_hot)
 
     def test(self, inputs):
-        output1 = inputs @ self.weights[0].T + self.bias[0]
-        activation = self._activate(output1)
-        output2 = activation @ self.weights[1].T + self.bias[1]
-        softmax = torch.softmax(output2, dim=-1)
-        pred_class = torch.argmax(softmax, dim=-1)
-        return pred_class
+        activations, _ = self._forward(inputs)
+        return torch.argmax(activations[-1], dim=-1)
