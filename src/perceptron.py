@@ -45,7 +45,7 @@ class Perceptron:
 
 
 class MLP:
-    def __init__(self, mode="default", layer_sizes=None, weights=None, bias=None, length=0, n_classes=None, lr=1e-1, act="threshold", epoch=0, loss=None):
+    def __init__(self, mode="default", layer_sizes=None, weights=None, bias=None, lr=1e-1, act="threshold", epoch=0, loss=None):
         if mode == "custom":
             self.weights = weights
             self.bias = bias
