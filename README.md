@@ -1,4 +1,17 @@
-# handcrafted-ml-playground
+# Handcrafted ML playground
+
+<p align="left">
+  <img src="https://github.com/NOVAdrien/handcrafted-ml-playground/actions/workflows/ci.yml/badge.svg" alt="CI"/>
+  <img src="https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.12-blue" alt="Python"/>
+  <img src="https://img.shields.io/badge/license-MIT-lightgrey.svg" alt="License"/>
+</p>
+
+Exploring ML, DL, and LLMs by building them from scratch in PyTorch.
+
+<div align="center">
+  <img src="assets/handcrafted_ml_playground.png" alt="Handcrafted ML Playground" width="100%"/>
+</div>
+
 In this repository, I'll be exploring different ML models, building them myself by hand, and trying to understand how more complex models work.
 
 ## What's inside
@@ -11,24 +24,19 @@ In this repository, I'll be exploring different ML models, building them myself 
 * **Tests (`tests/test_models.py`)**: basic `pytest` suite run automatically via GitHub Actions CI
 
 ## My environment
-I'm coding on Windows OS under WSL (Windows Subsystem for Linux), using VS Code with a Linux terminal.
+I'm coding on Windows OS under WSL (Windows Subsystem for Linux), using VS Code with a Linux terminal. Libraries are stored in a virtual environment `.hmlp`.
 
 ## Getting Started
 
 ### Create the virtual environment
-Run in your Linux terminal:
 ```bash
 python3 -m venv .hmlp
 ```
-
-You should see the `.hmlp` folder when running `ls -al`.
 
 ### Activate the virtual environment
 ```bash
 source ./.hmlp/bin/activate
 ```
-
-Your prompt should now start with `(.hmlp)`.
 
 ### Install dependencies
 ```bash
@@ -36,7 +44,6 @@ pip install -r requirements.txt
 ```
 
 ## Running tests
-With the virtual environment activated:
 ```bash
 python -m pytest -v
 ```
