@@ -5,16 +5,16 @@ from src.plots import plot_static, plot_dynamic
 
 
 class Perceptron:
-    def __init__(self, mode="default", weights=None, bias=None, length=0, n_classes=None, lr=1e-1, epoch=0, loss=None):
+    def __init__(self, mode="default", weights=None, bias=None, length=0, nb_classes=None, lr=1e-1, epoch=0, loss=None):
         if mode == "custom":
             self.weights = weights
             self.bias = bias
         elif mode == "random":
-            self.weights = torch.randn(n_classes, length)
-            self.bias = torch.randn(n_classes)
+            self.weights = torch.randn(nb_classes, length)
+            self.bias = torch.randn(nb_classes)
         elif mode == "default":
-            self.weights = torch.ones(n_classes, length)
-            self.bias = torch.zeros(n_classes)
+            self.weights = torch.ones(nb_classes, length)
+            self.bias = torch.zeros(nb_classes)
         else:
             raise ValueError(f"Expecting 'custom' or 'random' or nothing for 'default' but got '{mode}'")
         self.lr = lr
@@ -26,7 +26,6 @@ class Perceptron:
         self.history = []
         gt_one_hot = F.one_hot(gt.long(), num_classes=self.bias.shape[0]).float()
         for _ in range(200):
-            print(f"# === Epoch {self.epoch} === #")
             if plot:
                 plot_static(self, inputs, gt_one_hot)
             output = inputs @ self.weights.T + self.bias
