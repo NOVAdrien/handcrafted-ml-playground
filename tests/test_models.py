@@ -7,7 +7,7 @@ from src.perceptron import Perceptron, MLP
 
 def test_perceptron_runs():
     inputs, gt = get_three_classes(n_per_class=5)
-    p = Perceptron(mode="random", length=inputs.shape[1], n_classes=3, lr=0.1)
+    p = Perceptron(mode="random", length=inputs.shape[1], nb_classes=3, lr=0.1)
     p.train(inputs, gt, tol=0.05, plot=False, anim=False)
     assert p.epoch > 0
 
@@ -15,7 +15,7 @@ def test_perceptron_runs():
 def test_perceptron_updates_weights():
     inputs, gt = get_three_classes(n_per_class=5)
     torch.manual_seed(42)
-    p = Perceptron(mode="random", length=inputs.shape[1], n_classes=3, lr=0.1)
+    p = Perceptron(mode="random", length=inputs.shape[1], nb_classes=3, lr=0.1)
     initial_weights = p.weights.clone()
     p.train(inputs, gt, plot=False, anim=False)
     assert not torch.equal(p.weights, initial_weights)
@@ -88,7 +88,7 @@ def test_mlp_invalid_layer_sizes_raises():
 
 def test_invalid_mode_raises():
     with pytest.raises(ValueError):
-        Perceptron(mode="invalid", length=2, n_classes=2)
+        Perceptron(mode="invalid", length=2, nb_classes=2)
     with pytest.raises(ValueError):
         MLP(mode="invalid", layer_sizes=[2, 2])
 

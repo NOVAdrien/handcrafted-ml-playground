@@ -72,14 +72,14 @@ def plot_contour(p, inputs, gt):
     plt.contourf(xx, yy, cls)
     pts = inputs.numpy()
     gt_np = gt.numpy()
-    for k in range(2):
+    for k in np.unique(gt_np):
         mask = gt_np == k
         plt.scatter(pts[mask, 0], pts[mask, 1], label=f"GT Class {k}")
     plt.xlim(0, 4)
     plt.ylim(0, 4)
     plt.xlabel("x1")
     plt.ylabel("x2")
-    plt.title("MLP XOR Frontier")
+    plt.title("MLP Decision Boundary")
     plt.legend(loc="upper right")
     plt.show()
 
