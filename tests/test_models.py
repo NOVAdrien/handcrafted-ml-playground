@@ -1,7 +1,7 @@
 import pytest
 import torch
 
-from src.datasets import get_xor, get_three_classes
+from src.datasets import get_xor, get_three_classes, split_dataset
 from src.perceptron import Perceptron, MLP
 
 
@@ -102,3 +102,32 @@ def test_three_classes_shapes():
     inputs, gt = get_three_classes(n_per_class=10)
     assert inputs.shape == (30, 2)
     assert gt.shape == (30,)
+
+
+def test_split_dataset():
+    n = 100
+    inputs = torch.arange(n * 2, dtype=torch.float32).reshape(n, 2)
+    gt = torch.arange(n)
+
+    x_train, y_train, x_test, y_test = split_dataset(inputs, gt, split=(0.8, 0.2))
+    assert x_train.shape == (80, 2)
+    assert y_train.shape == (80,)
+    assert x_test.shape == (20, 2)
+    assert y_test.shape == (20,)
+
+    combined_gt = torch.cat([y_train, y_test]).sort().values
+    assert torch.equal(combined_gt, gt)
+
+    assert torch.equal(x_train[:, 0], y_train.float() * 2)
+    assert torch.equal(x_test[:, 0], y_test.float() * 2)
+
+    torch.manual_seed(42)
+    x_tr1, y_tr1, x_te1, y_te1 = split_dataset(inputs, gt, split=(0.8, 0.2))
+
+    torch.manual_seed(42)
+    x_tr2, y_tr2, x_te2, y_te2 = split_dataset(inputs, gt, split=(0.8, 0.2))
+
+    assert torch.equal(x_tr1, x_tr2)
+    assert torch.equal(y_tr1, y_tr2)
+    assert torch.equal(x_te1, x_te2)
+    assert torch.equal(y_te1, y_te2)
