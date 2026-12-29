@@ -18,7 +18,8 @@ def get_xor():
     return inputs, gt
 
 
-def get_three_classes(n_per_class=20):
+def get_three_classes(n_per_class=20, seed=42):
+    torch.manual_seed(seed)
     c0 = torch.randn(n_per_class, 2) * 0.4 + torch.tensor([1.0, 1.0])
     c1 = torch.randn(n_per_class, 2) * 0.4 + torch.tensor([3.0, 1.0])
     c2 = torch.randn(n_per_class, 2) * 0.4 + torch.tensor([2.0, 3.0])
@@ -30,12 +31,3 @@ def get_three_classes(n_per_class=20):
         torch.full((n_per_class,), 2),
     ])
     return inputs, gt
-
-
-def split_dataset(inputs, gt, split=(0.8, 0.2)):
-    n = inputs.shape[0]
-    indices = torch.randperm(n)
-    k = int(split[0] * n)
-    train_idx = indices[:k]
-    test_idx = indices[k:]
-    return inputs[train_idx], gt[train_idx], inputs[test_idx], gt[test_idx]
