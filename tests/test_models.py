@@ -131,3 +131,38 @@ def test_split_dataset():
     assert torch.equal(y_tr1, y_tr2)
     assert torch.equal(x_te1, x_te2)
     assert torch.equal(y_te1, y_te2)
+
+
+def test_mlp_invalid_optimizer_raises():
+    model = MLP(mode="random", layer_sizes=[2, 4, 2], act="relu")
+    inputs = torch.randn(6, 2)
+    gt = torch.randint(0, 2, (6,))
+    with pytest.raises(ValueError, match="Expecting 'SGD'"):
+        model.train(inputs, gt, epochs=2, opt_type="Adam")
+
+
+def test_mlp_default_optimizer_runs():
+    model = MLP(mode="random", layer_sizes=[2, 4, 2], act="relu")
+    inputs = torch.randn(6, 2)
+    gt = torch.randint(0, 2, (6,))
+    model.train(inputs, gt, epochs=3, batch_size=2)
+    assert model.epoch == 3
+    assert len(model.history) == 3
+
+
+def test_mlp_history_matches_epochs_with_minibatch():
+    model = MLP(mode="random", layer_sizes=[2, 4, 2], act="tanh")
+    inputs = torch.randn(10, 2)
+    gt = torch.randint(0, 2, (10,))
+    model.train(inputs, gt, epochs=5, batch_size=3)
+    assert len(model.history) == 5
+    assert [entry[2] for entry in model.history] == [0, 1, 2, 3, 4]
+
+
+def test_mlp_early_stopping_breaks_outer_loop():
+    model = MLP(mode="random", layer_sizes=[2, 4, 2], act="relu", lr=0.5)
+    inputs = torch.tensor([[0.0, 0.0], [0.0, 1.0], [1.0, 0.0], [1.0, 1.0]])
+    gt = torch.tensor([0, 1, 1, 0])
+    model.train(inputs, gt, epochs=50, batch_size=2, tol=1e6)
+    assert len(model.history) == 1
+    assert model.epoch == 1

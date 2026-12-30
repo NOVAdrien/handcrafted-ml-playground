@@ -2,6 +2,7 @@ import torch
 import torch.nn.functional as F
 
 from src.plots import plot_static, plot_dynamic
+from src.optimizers import SGD
 
 
 class Perceptron:
@@ -118,14 +119,26 @@ class MLP:
                 delta = (delta @ self.weights[i]) * self._activate_deriv(pre_activations[i - 1])
         return dL_on_weights, dL_on_biases
 
-    def train(self, inputs, gt, epochs=100, batch_size = 4, tol=None, plot=False, anim=False):
+    def _set_opt(self, opt_type=None):
+        if opt_type not in {"SGD"}:
+            raise ValueError(f"Expecting 'SGD' but got '{opt_type}'")
+        elif opt_type == "SGD":
+            opt = SGD(self.lr)
+        return opt
+
+    def train(self, inputs, gt, epochs=100, batch_size = 4, opt_type = "SGD", tol=None, plot=False, anim=False):
         self.history = []
         nb_samples = inputs.shape[0]
+        if batch_size is None or batch_size > nb_samples:
+            batch_size = nb_samples
         gt_one_hot = F.one_hot(gt.long(), num_classes=self.bias[-1].shape[0]).float()
+        opt_w = [self._set_opt(opt_type) for _ in self.weights]
+        opt_b = [self._set_opt(opt_type) for _ in self.weights]
         for _ in range(epochs):
             ipt = torch.randperm(nb_samples)
             ipt_shuffle = inputs[ipt]
             gt_shuffle = gt[ipt]
+            epoch_loss = 0.0
             for i in range(0, nb_samples, batch_size):
                 ipt_batch = ipt_shuffle[i : i + batch_size]
                 gt_batch = gt_shuffle[i : i + batch_size]
@@ -134,26 +147,28 @@ class MLP:
                     plot_static(self, ipt_batch, gt_one_hot_batch)
                 activations, pre_activations = self._forward(ipt_batch)
                 softmax = activations[-1]
-                loss = -torch.sum(gt_one_hot_batch * torch.log(softmax + 1e-8)) / nb_samples
-                self.history.append((
-                    [w.clone() for w in self.weights],
-                    [b.clone() for b in self.bias],
-                    self.epoch,
-                    loss.item()
-                ))
-                if tol is not None and loss.item() <= tol:
-                    print("Converged!")
-                    break
+                loss = -torch.sum(gt_one_hot_batch * torch.log(softmax + 1e-8)) / ipt_batch.shape[0]
+                epoch_loss += loss.item() * ipt_batch.shape[0]
                 delta = softmax - gt_one_hot_batch
                 dL_on_weights, dL_on_biases = self._backward(pre_activations, activations, delta)
 
-                for i in range(len(self.weights)):
-                    self.weights[i] = self.weights[i] - self.lr * dL_on_weights[i]
-                    self.bias[i] = self.bias[i] - self.lr * dL_on_biases[i]
-
+                for j in range(len(self.weights)):
+                    self.weights[j] = opt_w[j].step(self.weights[j], dL_on_weights[j])
+                    self.bias[j] = opt_b[j].step(self.bias[j], dL_on_biases[j])
+            avg_loss = epoch_loss / nb_samples
+            self.history.append((
+                [w.clone() for w in self.weights],
+                [b.clone() for b in self.bias],
+                self.epoch,
+                avg_loss
+            ))
             self.epoch += 1
+            if tol is not None and avg_loss <= tol:
+                print("Converged!")
+                break
         if anim:
             plot_dynamic(self, inputs, gt_one_hot)
+
 
     def test(self, inputs):
         activations, _ = self._forward(inputs)
