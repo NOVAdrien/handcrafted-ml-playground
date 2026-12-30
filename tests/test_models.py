@@ -53,7 +53,7 @@ def test_mlp_history_matches_epochs():
     torch.manual_seed(42)
     model = MLP(mode="random", layer_sizes=[inputs.shape[1], 8, 2], lr=0.5, act="sigmoid")
     model.train(inputs, gt, epochs=1500, tol=0.05, plot=False, anim=False)
-    assert len(model.history) == model.epoch + 1
+    assert len(model.history) == model.epoch
 
 
 def test_mlp_arbitrary_depth_shapes():

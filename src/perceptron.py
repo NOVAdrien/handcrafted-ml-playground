@@ -118,31 +118,38 @@ class MLP:
                 delta = (delta @ self.weights[i]) * self._activate_deriv(pre_activations[i - 1])
         return dL_on_weights, dL_on_biases
 
-    def train(self, inputs, gt, epochs=100, tol=None, plot=False, anim=False):
+    def train(self, inputs, gt, epochs=100, batch_size = 4, tol=None, plot=False, anim=False):
         self.history = []
         nb_samples = inputs.shape[0]
         gt_one_hot = F.one_hot(gt.long(), num_classes=self.bias[-1].shape[0]).float()
         for _ in range(epochs):
-            if plot:
-                plot_static(self, inputs, gt_one_hot)
-            activations, pre_activations = self._forward(inputs)
-            softmax = activations[-1]
-            loss = -torch.sum(gt_one_hot * torch.log(softmax + 1e-8)) / nb_samples
-            self.history.append((
-                [w.clone() for w in self.weights],
-                [b.clone() for b in self.bias],
-                self.epoch,
-                loss.item()
-            ))
-            if tol is not None and loss.item() <= tol:
-                print("Converged!")
-                break
-            delta = softmax - gt_one_hot
-            dL_on_weights, dL_on_biases = self._backward(pre_activations, activations, delta)
+            ipt = torch.randperm(nb_samples)
+            ipt_shuffle = inputs[ipt]
+            gt_shuffle = gt[ipt]
+            for i in range(0, nb_samples, batch_size):
+                ipt_batch = ipt_shuffle[i : i + batch_size]
+                gt_batch = gt_shuffle[i : i + batch_size]
+                gt_one_hot_batch = F.one_hot(gt_batch.long(), num_classes=self.bias[-1].shape[0]).float()
+                if plot:
+                    plot_static(self, ipt_batch, gt_one_hot_batch)
+                activations, pre_activations = self._forward(ipt_batch)
+                softmax = activations[-1]
+                loss = -torch.sum(gt_one_hot_batch * torch.log(softmax + 1e-8)) / nb_samples
+                self.history.append((
+                    [w.clone() for w in self.weights],
+                    [b.clone() for b in self.bias],
+                    self.epoch,
+                    loss.item()
+                ))
+                if tol is not None and loss.item() <= tol:
+                    print("Converged!")
+                    break
+                delta = softmax - gt_one_hot_batch
+                dL_on_weights, dL_on_biases = self._backward(pre_activations, activations, delta)
 
-            for i in range(len(self.weights)):
-                self.weights[i] = self.weights[i] - self.lr * dL_on_weights[i]
-                self.bias[i] = self.bias[i] - self.lr * dL_on_biases[i]
+                for i in range(len(self.weights)):
+                    self.weights[i] = self.weights[i] - self.lr * dL_on_weights[i]
+                    self.bias[i] = self.bias[i] - self.lr * dL_on_biases[i]
 
             self.epoch += 1
         if anim:
