@@ -24,7 +24,7 @@ def test_perceptron_updates_weights():
 def test_mlp_xor_test_output_shape():
     inputs, gt = get_xor()
     model = MLP(mode="random", layer_sizes=[inputs.shape[1], 3, 3], lr=0.5, act="sigmoid")
-    model.train(inputs, gt, epochs=100, plot=False, anim=False)
+    model.train(inputs, gt, epochs=100, momentum=0.0, plot=False, anim=False)
     preds = model.test(inputs=inputs)
     assert preds.shape == (inputs.shape[0],)
 
@@ -33,7 +33,7 @@ def test_mlp_solves_xor():
     inputs, gt = get_xor()
     torch.manual_seed(42)
     model = MLP(mode="random", layer_sizes=[inputs.shape[1], 8, 2], lr=0.5, act="sigmoid")
-    model.train(inputs, gt, epochs=1500, tol=0.05, plot=False, anim=False)
+    model.train(inputs, gt, epochs=1500, tol=0.05, momentum=0.0, plot=False, anim=False)
     preds = model.test(inputs=inputs)
     assert torch.equal(preds, gt.long())
 
@@ -43,7 +43,7 @@ def test_mlp_activations_run(act):
     inputs, gt = get_xor()
     torch.manual_seed(42)
     model = MLP(mode="random", layer_sizes=[inputs.shape[1], 4, 2], lr=0.1, act=act)
-    model.train(inputs, gt, epochs=100, plot=False, anim=False)
+    model.train(inputs, gt, epochs=100, momentum=0.0, plot=False, anim=False)
     preds = model.test(inputs=inputs)
     assert preds.shape == (inputs.shape[0],)
 
@@ -52,7 +52,7 @@ def test_mlp_history_matches_epochs():
     inputs, gt = get_xor()
     torch.manual_seed(42)
     model = MLP(mode="random", layer_sizes=[inputs.shape[1], 8, 2], lr=0.5, act="sigmoid")
-    model.train(inputs, gt, epochs=1500, tol=0.05, plot=False, anim=False)
+    model.train(inputs, gt, epochs=1500, tol=0.05, momentum=0.0, plot=False, anim=False)
     assert len(model.history) == model.epoch
 
 
@@ -145,7 +145,7 @@ def test_mlp_default_optimizer_runs():
     model = MLP(mode="random", layer_sizes=[2, 4, 2], act="relu")
     inputs = torch.randn(6, 2)
     gt = torch.randint(0, 2, (6,))
-    model.train(inputs, gt, epochs=3, batch_size=2)
+    model.train(inputs, gt, epochs=3, batch_size=2, momentum=0.0)
     assert model.epoch == 3
     assert len(model.history) == 3
 
@@ -154,7 +154,7 @@ def test_mlp_history_matches_epochs_with_minibatch():
     model = MLP(mode="random", layer_sizes=[2, 4, 2], act="tanh")
     inputs = torch.randn(10, 2)
     gt = torch.randint(0, 2, (10,))
-    model.train(inputs, gt, epochs=5, batch_size=3)
+    model.train(inputs, gt, epochs=5, batch_size=3, momentum=0.0)
     assert len(model.history) == 5
     assert [entry[2] for entry in model.history] == [0, 1, 2, 3, 4]
 
@@ -163,6 +163,6 @@ def test_mlp_early_stopping_breaks_outer_loop():
     model = MLP(mode="random", layer_sizes=[2, 4, 2], act="relu", lr=0.5)
     inputs = torch.tensor([[0.0, 0.0], [0.0, 1.0], [1.0, 0.0], [1.0, 1.0]])
     gt = torch.tensor([0, 1, 1, 0])
-    model.train(inputs, gt, epochs=50, batch_size=2, tol=1e6)
+    model.train(inputs, gt, epochs=50, batch_size=2, tol=1e6, momentum=0.0)
     assert len(model.history) == 1
     assert model.epoch == 1
