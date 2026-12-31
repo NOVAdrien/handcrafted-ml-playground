@@ -1,13 +1,13 @@
 import pytest
 import torch
 
-from src.datasets import get_xor, get_three_classes, split_dataset
-from src.perceptron import Perceptron, MLP
+from src.datasets import get_three_classes, get_xor, split_dataset
+from src.perceptron import MLP, Perceptron
 
 
 def test_perceptron_runs():
     inputs, gt = get_three_classes(n_per_class=5)
-    p = Perceptron(mode="random", length=inputs.shape[1], nb_classes=3, lr=0.1)
+    p = Perceptron.from_random(inputs.shape[1], 3, lr=0.1)
     p.train(inputs, gt, tol=0.05, plot=False, anim=False)
     assert p.epoch > 0
 
@@ -15,7 +15,7 @@ def test_perceptron_runs():
 def test_perceptron_updates_weights():
     inputs, gt = get_three_classes(n_per_class=5)
     torch.manual_seed(42)
-    p = Perceptron(mode="random", length=inputs.shape[1], nb_classes=3, lr=0.1)
+    p = Perceptron.from_random(inputs.shape[1], 3, lr=0.1)
     initial_weights = p.weights.clone()
     p.train(inputs, gt, plot=False, anim=False)
     assert not torch.equal(p.weights, initial_weights)
@@ -23,18 +23,18 @@ def test_perceptron_updates_weights():
 
 def test_mlp_xor_test_output_shape():
     inputs, gt = get_xor()
-    model = MLP(mode="random", layer_sizes=[inputs.shape[1], 3, 3], lr=0.5, act="sigmoid")
-    model.train(inputs, gt, epochs=100, momentum=0.0, plot=False, anim=False)
-    preds = model.test(inputs=inputs)
+    model = MLP.from_random([inputs.shape[1], 3, 3], lr=0.5, act="sigmoid")
+    model.train(inputs, gt, epochs=100)
+    preds = model.test(inputs)
     assert preds.shape == (inputs.shape[0],)
 
 
 def test_mlp_solves_xor():
     inputs, gt = get_xor()
     torch.manual_seed(42)
-    model = MLP(mode="random", layer_sizes=[inputs.shape[1], 8, 2], lr=0.5, act="sigmoid")
-    model.train(inputs, gt, epochs=1500, tol=0.05, momentum=0.0, plot=False, anim=False)
-    preds = model.test(inputs=inputs)
+    model = MLP.from_random([inputs.shape[1], 8, 2], lr=0.5, act="sigmoid")
+    model.train(inputs, gt, epochs=1500, tol=0.05)
+    preds = model.test(inputs)
     assert torch.equal(preds, gt.long())
 
 
@@ -42,23 +42,23 @@ def test_mlp_solves_xor():
 def test_mlp_activations_run(act):
     inputs, gt = get_xor()
     torch.manual_seed(42)
-    model = MLP(mode="random", layer_sizes=[inputs.shape[1], 4, 2], lr=0.1, act=act)
-    model.train(inputs, gt, epochs=100, momentum=0.0, plot=False, anim=False)
-    preds = model.test(inputs=inputs)
+    model = MLP.from_random([inputs.shape[1], 4, 2], lr=0.1, act=act)
+    model.train(inputs, gt, epochs=100)
+    preds = model.test(inputs)
     assert preds.shape == (inputs.shape[0],)
 
 
 def test_mlp_history_matches_epochs():
     inputs, gt = get_xor()
     torch.manual_seed(42)
-    model = MLP(mode="random", layer_sizes=[inputs.shape[1], 8, 2], lr=0.5, act="sigmoid")
-    model.train(inputs, gt, epochs=1500, tol=0.05, momentum=0.0, plot=False, anim=False)
+    model = MLP.from_random([inputs.shape[1], 8, 2], lr=0.5, act="sigmoid")
+    model.train(inputs, gt, epochs=1500, tol=0.05)
     assert len(model.history) == model.epoch
 
 
 def test_mlp_arbitrary_depth_shapes():
     layer_sizes = [2, 8, 6, 3]
-    model = MLP(mode="random", layer_sizes=layer_sizes, act="sigmoid")
+    model = MLP.from_random(layer_sizes, act="sigmoid")
     assert len(model.weights) == len(layer_sizes) - 1
     assert len(model.bias) == len(layer_sizes) - 1
 
@@ -74,28 +74,21 @@ def test_mlp_arbitrary_depth_shapes():
 
 def test_mlp_threshold_raises_on_train():
     inputs, gt = get_xor()
-    model = MLP(mode="random", layer_sizes=[inputs.shape[1], 4, 2], act="threshold")
+    model = MLP.from_random([inputs.shape[1], 4, 2], act="threshold")
     with pytest.raises(ValueError):
-        model.train(inputs, gt, plot=False, anim=False)
+        model.train(inputs, gt)
 
 
 def test_mlp_invalid_layer_sizes_raises():
     with pytest.raises(ValueError):
-        MLP(mode="random", layer_sizes=[2])
+        MLP.from_random([2])
     with pytest.raises(ValueError):
-        MLP(mode="default", layer_sizes=None)
-
-
-def test_invalid_mode_raises():
-    with pytest.raises(ValueError):
-        Perceptron(mode="invalid", length=2, nb_classes=2)
-    with pytest.raises(ValueError):
-        MLP(mode="invalid", layer_sizes=[2, 2])
+        MLP.from_default([2])
 
 
 def test_invalid_activation_raises():
     with pytest.raises(ValueError):
-        MLP(mode="random", layer_sizes=[2, 2], act="invalid")
+        MLP.from_random([2, 2], act="invalid")
 
 
 def test_three_classes_shapes():
@@ -117,7 +110,6 @@ def test_split_dataset():
 
     combined_gt = torch.cat([y_train, y_test]).sort().values
     assert torch.equal(combined_gt, gt)
-
     assert torch.equal(x_train[:, 0], y_train.float() * 2)
     assert torch.equal(x_test[:, 0], y_test.float() * 2)
 
@@ -134,7 +126,7 @@ def test_split_dataset():
 
 
 def test_mlp_invalid_optimizer_raises():
-    model = MLP(mode="random", layer_sizes=[2, 4, 2], act="relu")
+    model = MLP.from_random([2, 4, 2], act="relu")
     inputs = torch.randn(6, 2)
     gt = torch.randint(0, 2, (6,))
     with pytest.raises(ValueError, match="Expecting 'SGD'"):
@@ -142,27 +134,27 @@ def test_mlp_invalid_optimizer_raises():
 
 
 def test_mlp_default_optimizer_runs():
-    model = MLP(mode="random", layer_sizes=[2, 4, 2], act="relu")
+    model = MLP.from_random([2, 4, 2], act="relu")
     inputs = torch.randn(6, 2)
     gt = torch.randint(0, 2, (6,))
-    model.train(inputs, gt, epochs=3, batch_size=2, momentum=0.0)
+    model.train(inputs, gt, epochs=3, batch_size=2)
     assert model.epoch == 3
     assert len(model.history) == 3
 
 
 def test_mlp_history_matches_epochs_with_minibatch():
-    model = MLP(mode="random", layer_sizes=[2, 4, 2], act="tanh")
+    model = MLP.from_random([2, 4, 2], act="tanh")
     inputs = torch.randn(10, 2)
     gt = torch.randint(0, 2, (10,))
-    model.train(inputs, gt, epochs=5, batch_size=3, momentum=0.0)
+    model.train(inputs, gt, epochs=5, batch_size=3)
     assert len(model.history) == 5
     assert [entry[2] for entry in model.history] == [0, 1, 2, 3, 4]
 
 
 def test_mlp_early_stopping_breaks_outer_loop():
-    model = MLP(mode="random", layer_sizes=[2, 4, 2], act="relu", lr=0.5)
+    model = MLP.from_random([2, 4, 2], act="relu", lr=0.5)
     inputs = torch.tensor([[0.0, 0.0], [0.0, 1.0], [1.0, 0.0], [1.0, 1.0]])
     gt = torch.tensor([0, 1, 1, 0])
-    model.train(inputs, gt, epochs=50, batch_size=2, tol=1e6, momentum=0.0)
+    model.train(inputs, gt, epochs=50, batch_size=2, tol=1e6)
     assert len(model.history) == 1
     assert model.epoch == 1
