@@ -119,21 +119,21 @@ class MLP:
                 delta = (delta @ self.weights[i]) * self._activate_deriv(pre_activations[i - 1])
         return dL_on_weights, dL_on_biases
 
-    def _set_opt(self, opt_type=None):
+    def _set_opt(self, opt_type=None, momentum=None):
         if opt_type not in {"SGD"}:
             raise ValueError(f"Expecting 'SGD' but got '{opt_type}'")
         elif opt_type == "SGD":
-            opt = SGD(self.lr)
+            opt = SGD(self.lr, momentum)
         return opt
 
-    def train(self, inputs, gt, epochs=100, batch_size = 4, opt_type = "SGD", tol=None, plot=False, anim=False):
+    def train(self, inputs, gt, epochs=100, batch_size = 4, opt_type = "SGD", momentum=None, tol=None, plot=False, anim=False):
         self.history = []
         nb_samples = inputs.shape[0]
         if batch_size is None or batch_size > nb_samples:
             batch_size = nb_samples
         gt_one_hot = F.one_hot(gt.long(), num_classes=self.bias[-1].shape[0]).float()
-        opt_w = [self._set_opt(opt_type) for _ in self.weights]
-        opt_b = [self._set_opt(opt_type) for _ in self.weights]
+        opt_w = [self._set_opt(opt_type, momentum) for _ in self.weights]
+        opt_b = [self._set_opt(opt_type, momentum) for _ in self.weights]
         for _ in range(epochs):
             ipt = torch.randperm(nb_samples)
             ipt_shuffle = inputs[ipt]
@@ -164,7 +164,7 @@ class MLP:
             ))
             self.epoch += 1
             if tol is not None and avg_loss <= tol:
-                print("Converged!")
+                print(f"Converged at epoch {self.epoch}!")
                 break
         if anim:
             plot_dynamic(self, inputs, gt_one_hot)
