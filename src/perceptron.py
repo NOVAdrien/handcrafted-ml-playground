@@ -4,12 +4,12 @@ from typing import Literal
 import torch
 import torch.nn.functional as F
 
-from src.optimizers import AdaGrad, RMSprop, SGD
+from src.optimizers import AdaGrad, Adam, RMSprop, SGD
 from src.plots import plot_static, plot_dynamic
 from torch import Tensor
 
 Activation = Literal["threshold", "sigmoid", "tanh", "relu"]
-OptimizerType = Literal["AdaGrad", "RMSprop", "SGD"]
+OptimizerType = Literal["AdaGrad", "Adam", "RMSprop", "SGD"]
 
 
 class Perceptron:
@@ -248,13 +248,22 @@ class MLP:
             eps: float = 1e-8,
             momentum: float = 0.0,
             decay_w: float = 9e-1,
-        ) -> AdaGrad | RMSprop | SGD:
-        if opt_type not in {"AdaGrad", "RMSprop", "SGD"}:
-            raise ValueError(f"Expecting 'AdaGrad' or 'RMSprop' or 'SGD' but got '{opt_type}'")
+            beta1: float = 9e-1,
+            beta2: float = 9.99e-1,
+        ) -> AdaGrad | Adam | RMSprop | SGD:
+        if opt_type not in {"AdaGrad", "Adam", "RMSprop", "SGD"}:
+            raise ValueError(f"Expecting 'AdaGrad' or 'Adam' or 'RMSprop' or 'SGD' but got '{opt_type}'")
         elif opt_type == "AdaGrad":
             opt = AdaGrad(
                 lr=self.lr,
                 eps=eps,
+            )
+        elif opt_type == "Adam":
+            opt = Adam(
+                lr=self.lr,
+                eps=eps,
+                beta1=beta1,
+                beta2=beta2,
             )
         elif opt_type == "RMSprop":
             opt = RMSprop(
@@ -280,6 +289,8 @@ class MLP:
             momentum: float = 0.0,
             eps: float = 1e-8,
             decay_w: float = 9e-1,
+            beta1: float = 9e-1,
+            beta2: float = 9.99e-1,
             tol: float | None = None,
             plot: bool = False,
             anim: bool = False,
