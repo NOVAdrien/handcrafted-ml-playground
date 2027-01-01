@@ -27,7 +27,7 @@ class Adam:
     def __init__(
             self,
             *,
-            lr: float = 1e-1,
+            lr: float = 1e-3,
             eps: float = 1e-8,
             beta1: float = 9e-1,
             beta2: float = 9.99e-1,
@@ -36,8 +36,8 @@ class Adam:
         self.eps = eps
         self.beta1 = beta1
         self.beta2 = beta2
-        self.momentum: float | Tensor = 0.0
-        self.velocity: float | Tensor = 0.0
+        self.m: float | Tensor = 0.0
+        self.v: float | Tensor = 0.0
         self.t: int = 0
 
     def step(
@@ -46,10 +46,10 @@ class Adam:
             grad: Tensor,
         ) -> Tensor:
         self.t += 1
-        self.momentum = self.beta1 * self.momentum + (1 - self.beta1) * grad
-        self.velocity = self.beta2 * self.velocity + (1 - self.beta2) * (grad ** 2)
-        m_hat = self.momentum / (1 - self.beta1 ** self.t)
-        v_hat = self.velocity / (1 - self.beta2 ** self.t)
+        self.m = self.beta1 * self.m + (1 - self.beta1) * grad
+        self.v = self.beta2 * self.v + (1 - self.beta2) * (grad ** 2)
+        m_hat = self.m / (1 - self.beta1 ** self.t)
+        v_hat = self.v / (1 - self.beta2 ** self.t)
         theta_new = theta - self.lr * m_hat / (torch.sqrt(v_hat) + self.eps)
         return theta_new
 
@@ -59,7 +59,7 @@ class Nesterov:
             self,
             *,
             lr: float = 1e-1,
-            momentum: float = 9e-1, # or decay_w
+            momentum: float = 9e-1,
         ) -> None:
         self.lr = lr
         self.momentum = momentum
@@ -81,11 +81,11 @@ class RMSprop:
             *,
             lr: float = 1e-1,
             eps: float = 1e-8,
-            decay_w: float = 9e-1,
+            alpha: float = 9e-1,
         ) -> None:
         self.lr = lr
         self.eps = eps
-        self.decay_w = decay_w
+        self.alpha = alpha
         self.sq_grad_avg: float | Tensor = 0.0
 
     def step(
@@ -93,7 +93,7 @@ class RMSprop:
             theta: Tensor,
             grad: Tensor,
         ) -> Tensor:
-        self.sq_grad_avg = self.decay_w * self.sq_grad_avg + (1 - self.decay_w) * grad ** 2
+        self.sq_grad_avg = self.alpha * self.sq_grad_avg + (1 - self.alpha) * grad ** 2
         theta_new = theta - self.lr / (torch.sqrt(self.sq_grad_avg) + self.eps) * grad
         return theta_new
 

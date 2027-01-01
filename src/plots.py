@@ -121,8 +121,8 @@ def plot_static(
         model.weights,
         model.bias,
         model.epoch,
-        xlim,
-        ylim,
+        xlim=xlim,
+        ylim=ylim,
     )
     plt.show()
 
@@ -154,8 +154,8 @@ def plot_dynamic(
             w_layer,
             b_layer,
             ep,
-            xlim,
-            ylim,
+            xlim=xlim,
+            ylim=ylim,
         )
 
     ani = animation.FuncAnimation(
