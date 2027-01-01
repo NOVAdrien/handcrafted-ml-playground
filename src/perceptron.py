@@ -4,12 +4,12 @@ from typing import Literal
 import torch
 import torch.nn.functional as F
 
-from src.optimizers import AdaGrad, SGD
+from src.optimizers import AdaGrad, RMSprop, SGD
 from src.plots import plot_static, plot_dynamic
 from torch import Tensor
 
 Activation = Literal["threshold", "sigmoid", "tanh", "relu"]
-OptimizerType = Literal["SGD"]
+OptimizerType = Literal["AdaGrad", "RMSprop", "SGD"]
 
 
 class Perceptron:
@@ -247,13 +247,20 @@ class MLP:
             opt_type: OptimizerType = "SGD",
             eps: float = 1e-8,
             momentum: float = 0.0,
-        ) -> SGD:
-        if opt_type not in {"SGD", "AdaGrad"}:
-            raise ValueError(f"Expecting 'SGD' or 'AdaGrad' but got '{opt_type}'")
+            decay_w: float = 9e-1,
+        ) -> AdaGrad | RMSprop | SGD:
+        if opt_type not in {"AdaGrad", "RMSprop", "SGD"}:
+            raise ValueError(f"Expecting 'AdaGrad' or 'RMSprop' or 'SGD' but got '{opt_type}'")
         elif opt_type == "AdaGrad":
             opt = AdaGrad(
                 lr=self.lr,
                 eps=eps,
+            )
+        elif opt_type == "RMSprop":
+            opt = RMSprop(
+                lr=self.lr,
+                eps=eps,
+                decay_w=decay_w,
             )
         elif opt_type == "SGD":
             opt = SGD(
@@ -271,6 +278,8 @@ class MLP:
             batch_size: int | None = 4,
             opt_type: OptimizerType = "SGD",
             momentum: float = 0.0,
+            eps: float = 1e-8,
+            decay_w: float = 9e-1,
             tol: float | None = None,
             plot: bool = False,
             anim: bool = False,
@@ -283,9 +292,9 @@ class MLP:
             gt.long(),
             num_classes=self.bias[-1].shape[0],
         ).float()
-        opt_w = [self._set_opt(opt_type=opt_type, momentum=momentum)
+        opt_w = [self._set_opt(opt_type=opt_type, eps=eps, momentum=momentum, decay_w=decay_w)
                  for _ in self.weights]
-        opt_b = [self._set_opt(opt_type=opt_type, momentum=momentum)
+        opt_b = [self._set_opt(opt_type=opt_type, eps=eps, momentum=momentum, decay_w=decay_w)
                  for _ in self.weights]
         for _ in range(epochs):
             ipt = torch.randperm(nb_samples)
