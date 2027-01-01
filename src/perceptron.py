@@ -4,7 +4,7 @@ from typing import Literal
 import torch
 import torch.nn.functional as F
 
-from src.optimizers import SGD
+from src.optimizers import AdaGrad, SGD
 from src.plots import plot_static, plot_dynamic
 from torch import Tensor
 
@@ -245,10 +245,16 @@ class MLP:
     def _set_opt(
             self,
             opt_type: OptimizerType = "SGD",
+            eps: float = 1e-8,
             momentum: float = 0.0,
         ) -> SGD:
-        if opt_type not in {"SGD"}:
-            raise ValueError(f"Expecting 'SGD' but got '{opt_type}'")
+        if opt_type not in {"SGD", "AdaGrad"}:
+            raise ValueError(f"Expecting 'SGD' or 'AdaGrad' but got '{opt_type}'")
+        elif opt_type == "AdaGrad":
+            opt = AdaGrad(
+                lr=self.lr,
+                eps=eps,
+            )
         elif opt_type == "SGD":
             opt = SGD(
                 lr=self.lr,
@@ -277,9 +283,9 @@ class MLP:
             gt.long(),
             num_classes=self.bias[-1].shape[0],
         ).float()
-        opt_w = [self._set_opt(opt_type, momentum)
+        opt_w = [self._set_opt(opt_type=opt_type, momentum=momentum)
                  for _ in self.weights]
-        opt_b = [self._set_opt(opt_type, momentum)
+        opt_b = [self._set_opt(opt_type=opt_type, momentum=momentum)
                  for _ in self.weights]
         for _ in range(epochs):
             ipt = torch.randperm(nb_samples)
