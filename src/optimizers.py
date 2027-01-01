@@ -54,6 +54,27 @@ class Adam:
         return theta_new
 
 
+class Nesterov:
+    def __init__(
+            self,
+            *,
+            lr: float = 1e-1,
+            momentum: float = 9e-1, # or decay_w
+        ) -> None:
+        self.lr = lr
+        self.momentum = momentum
+        self.velocity: float | Tensor = 0.0
+
+    def step(
+            self,
+            theta: Tensor,
+            grad: Tensor,
+        ) -> Tensor:
+        self.velocity = self.momentum * self.velocity + grad
+        theta_new = theta - self.lr * (grad + self.momentum * self.velocity)
+        return theta_new
+
+
 class RMSprop:
     def __init__(
             self,

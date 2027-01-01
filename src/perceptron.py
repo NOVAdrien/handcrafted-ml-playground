@@ -4,7 +4,7 @@ from typing import Literal
 import torch
 import torch.nn.functional as F
 
-from src.optimizers import AdaGrad, Adam, RMSprop, SGD
+from src.optimizers import AdaGrad, Adam, Nesterov, RMSprop, SGD
 from src.plots import plot_static, plot_dynamic
 from torch import Tensor
 
@@ -250,9 +250,9 @@ class MLP:
             decay_w: float = 9e-1,
             beta1: float = 9e-1,
             beta2: float = 9.99e-1,
-        ) -> AdaGrad | Adam | RMSprop | SGD:
-        if opt_type not in {"AdaGrad", "Adam", "RMSprop", "SGD"}:
-            raise ValueError(f"Expecting 'AdaGrad' or 'Adam' or 'RMSprop' or 'SGD' but got '{opt_type}'")
+        ) -> AdaGrad | Adam | Nesterov | RMSprop | SGD:
+        if opt_type not in {"AdaGrad", "Adam", "Nesterov", "RMSprop", "SGD"}:
+            raise ValueError(f"Expecting 'AdaGrad' or 'Adam' or 'Nesterov' or 'RMSprop' or 'SGD' but got '{opt_type}'")
         elif opt_type == "AdaGrad":
             opt = AdaGrad(
                 lr=self.lr,
@@ -264,6 +264,11 @@ class MLP:
                 eps=eps,
                 beta1=beta1,
                 beta2=beta2,
+            )
+        elif opt_type == "Nesterov":
+            opt = Nesterov(
+                lr=self.lr,
+                momentum=momentum,
             )
         elif opt_type == "RMSprop":
             opt = RMSprop(
