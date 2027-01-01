@@ -2,6 +2,7 @@ import pytest
 import torch
 
 from src.datasets import get_three_classes, get_xor, split_dataset
+from src.optimizers import AdaGrad, Adam, Nesterov, RMSprop, SGD
 from src.perceptron import MLP, Perceptron
 
 
@@ -129,8 +130,8 @@ def test_mlp_invalid_optimizer_raises():
     model = MLP.from_random([2, 4, 2], act="relu")
     inputs = torch.randn(6, 2)
     gt = torch.randint(0, 2, (6,))
-    with pytest.raises(ValueError, match="Expecting 'SGD'"):
-        model.train(inputs, gt, epochs=2, opt_type="Adam")
+    with pytest.raises(ValueError, match="Expecting 'AdaGrad' or 'Adam' or 'Nesterov' or 'RMSprop' or 'SGD' but got 'SGD2'"):
+        model.train(inputs, gt, epochs=2, opt_type="SGD2")
 
 
 def test_mlp_default_optimizer_runs():
@@ -158,3 +159,128 @@ def test_mlp_early_stopping_breaks_outer_loop():
     model.train(inputs, gt, epochs=50, batch_size=2, tol=1e6)
     assert len(model.history) == 1
     assert model.epoch == 1
+
+
+def test_sgd_step_without_momentum():
+    opt = SGD(lr=0.1, momentum=0.0)
+    theta = torch.tensor([1.0, -2.0])
+    grad = torch.tensor([0.5, -1.0])
+
+    new_theta = opt.step(theta, grad)
+    expected = theta - 0.1 * grad
+    assert torch.allclose(new_theta, expected)
+
+
+def test_sgd_step_with_momentum():
+    opt = SGD(lr=0.1, momentum=0.9)
+    theta = torch.tensor([1.0, 2.0])
+    grad = torch.tensor([1.0, -1.0])
+
+    # Step 1: v1 = grad
+    theta = opt.step(theta, grad)
+    assert torch.allclose(opt.velocity, grad)
+
+    # Step 2: v2 = 0.9 * v1 + grad = 1.9 * grad
+    expected_v2 = 0.9 * grad + grad
+    expected_theta = theta - 0.1 * expected_v2
+    theta = opt.step(theta, grad)
+    assert torch.allclose(opt.velocity, expected_v2)
+    assert torch.allclose(theta, expected_theta)
+
+
+def test_nesterov_step():
+    opt = Nesterov(lr=0.1, momentum=0.9)
+    theta = torch.tensor([1.0, -1.0])
+    grad = torch.tensor([0.5, 0.5])
+
+    # Step 1: v1 = grad; theta1 = theta - lr * (grad + momentum * v1)
+    expected_v1 = grad
+    expected_theta1 = theta - 0.1 * (grad + 0.9 * expected_v1)
+    theta1 = opt.step(theta, grad)
+    assert torch.allclose(opt.velocity, expected_v1)
+    assert torch.allclose(theta1, expected_theta1)
+
+    # Step 2: v2 = 0.9 * v1 + grad; theta2 = theta1 - lr * (grad + momentum * v2)
+    expected_v2 = 0.9 * expected_v1 + grad
+    expected_theta2 = theta1 - 0.1 * (grad + 0.9 * expected_v2)
+    theta2 = opt.step(theta1, grad)
+    assert torch.allclose(opt.velocity, expected_v2)
+    assert torch.allclose(theta2, expected_theta2)
+
+
+def test_adagrad_step_and_accumulation():
+    opt = AdaGrad(lr=0.1, eps=1e-8)
+    theta = torch.tensor([2.0, -2.0])
+    grad = torch.tensor([3.0, 4.0])
+
+    # Step 1
+    expected_sq1 = grad ** 2
+    expected_theta1 = theta - 0.1 / (torch.sqrt(expected_sq1) + 1e-8) * grad
+    theta1 = opt.step(theta, grad)
+    assert torch.allclose(opt.sq_grad, expected_sq1)
+    assert torch.allclose(theta1, expected_theta1)
+
+    # Step 2: sq_grad accumulates monotonically
+    expected_sq2 = expected_sq1 + grad ** 2
+    expected_theta2 = theta1 - 0.1 / (torch.sqrt(expected_sq2) + 1e-8) * grad
+    theta2 = opt.step(theta1, grad)
+    assert torch.allclose(opt.sq_grad, expected_sq2)
+    assert torch.allclose(theta2, expected_theta2)
+
+
+def test_rmsprop_step():
+    opt = RMSprop(lr=0.1, eps=1e-8, alpha=0.9)
+    theta = torch.tensor([1.0, -1.0])
+    grad = torch.tensor([2.0, -4.0])
+
+    expected_avg = 0.1 * (grad ** 2)
+    expected_theta = theta - 0.1 / (torch.sqrt(expected_avg) + 1e-8) * grad
+    new_theta = opt.step(theta, grad)
+
+    assert torch.allclose(opt.sq_grad_avg, expected_avg)
+    assert torch.allclose(new_theta, expected_theta)
+
+
+def test_adam_step_bias_correction():
+    opt = Adam(lr=0.01, eps=1e-8, beta1=0.9, beta2=0.999)
+    theta = torch.tensor([1.0, -2.0])
+    grad = torch.tensor([0.5, -0.5])
+
+    new_theta = opt.step(theta, grad)
+    assert opt.t == 1
+
+    m = 0.1 * grad
+    v = 0.001 * (grad ** 2)
+    m_hat = m / (1 - 0.9)
+    v_hat = v / (1 - 0.999)
+    expected = theta - 0.01 * m_hat / (torch.sqrt(v_hat) + 1e-8)
+
+    assert torch.allclose(opt.m, m)
+    assert torch.allclose(opt.v, v)
+    assert torch.allclose(new_theta, expected)
+
+
+@pytest.mark.parametrize("opt_cls", [SGD, Nesterov, AdaGrad, RMSprop, Adam])
+def test_optimizer_decreases_quadratic_loss(opt_cls):
+    # Minimize f(theta) = 0.5 * sum(theta^2), grad = theta
+    opt = opt_cls(lr=0.1)
+    theta = torch.tensor([3.0, -4.0])
+    initial_loss = 0.5 * (theta ** 2).sum()
+
+    for _ in range(50):
+        grad = theta.clone()
+        theta = opt.step(theta, grad)
+
+    final_loss = 0.5 * (theta ** 2).sum()
+    assert final_loss < initial_loss
+
+
+@pytest.mark.parametrize("opt_type", ["AdaGrad", "Adam", "Nesterov", "RMSprop", "SGD"])
+def test_mlp_all_optimizers_run(opt_type):
+    inputs, gt = get_xor()
+    torch.manual_seed(42)
+    model = MLP.from_random([2, 4, 2], lr=0.1, act="sigmoid")
+    model.train(inputs, gt, epochs=5, batch_size=2, opt_type=opt_type)
+    assert model.epoch == 5
+    assert len(model.history) == 5
+    assert not torch.isnan(model.weights[0]).any()

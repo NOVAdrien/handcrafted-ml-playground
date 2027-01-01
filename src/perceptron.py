@@ -4,12 +4,12 @@ from typing import Literal
 import torch
 import torch.nn.functional as F
 
-from src.optimizers import SGD
-from src.plots import plot_static, plot_dynamic
+from src.optimizers import AdaGrad, Adam, Nesterov, RMSprop, SGD
+from src.plots import plot_contour, plot_dynamic, plot_static
 from torch import Tensor
 
 Activation = Literal["threshold", "sigmoid", "tanh", "relu"]
-OptimizerType = Literal["SGD"]
+OptimizerType = Literal["AdaGrad", "Adam", "Nesterov", "RMSprop", "SGD"]
 
 
 class Perceptron:
@@ -245,10 +245,37 @@ class MLP:
     def _set_opt(
             self,
             opt_type: OptimizerType = "SGD",
+            eps: float = 1e-8,
             momentum: float = 0.0,
-        ) -> SGD:
-        if opt_type not in {"SGD"}:
-            raise ValueError(f"Expecting 'SGD' but got '{opt_type}'")
+            alpha: float = 9e-1,
+            beta1: float = 9e-1,
+            beta2: float = 9.99e-1,
+        ) -> AdaGrad | Adam | Nesterov | RMSprop | SGD:
+        if opt_type not in {"AdaGrad", "Adam", "Nesterov", "RMSprop", "SGD"}:
+            raise ValueError(f"Expecting 'AdaGrad' or 'Adam' or 'Nesterov' or 'RMSprop' or 'SGD' but got '{opt_type}'")
+        elif opt_type == "AdaGrad":
+            opt = AdaGrad(
+                lr=self.lr,
+                eps=eps,
+            )
+        elif opt_type == "Adam":
+            opt = Adam(
+                lr=self.lr,
+                eps=eps,
+                beta1=beta1,
+                beta2=beta2,
+            )
+        elif opt_type == "Nesterov":
+            opt = Nesterov(
+                lr=self.lr,
+                momentum=momentum,
+            )
+        elif opt_type == "RMSprop":
+            opt = RMSprop(
+                lr=self.lr,
+                eps=eps,
+                alpha=alpha,
+            )
         elif opt_type == "SGD":
             opt = SGD(
                 lr=self.lr,
@@ -265,6 +292,10 @@ class MLP:
             batch_size: int | None = 4,
             opt_type: OptimizerType = "SGD",
             momentum: float = 0.0,
+            eps: float = 1e-8,
+            alpha: float = 9e-1,
+            beta1: float = 9e-1,
+            beta2: float = 9.99e-1,
             tol: float | None = None,
             plot: bool = False,
             anim: bool = False,
@@ -277,9 +308,9 @@ class MLP:
             gt.long(),
             num_classes=self.bias[-1].shape[0],
         ).float()
-        opt_w = [self._set_opt(opt_type, momentum)
+        opt_w = [self._set_opt(opt_type=opt_type, eps=eps, momentum=momentum, alpha=alpha, beta1=beta1, beta2=beta2)
                  for _ in self.weights]
-        opt_b = [self._set_opt(opt_type, momentum)
+        opt_b = [self._set_opt(opt_type=opt_type, eps=eps, momentum=momentum, alpha=alpha, beta1=beta1, beta2=beta2)
                  for _ in self.weights]
         for _ in range(epochs):
             ipt = torch.randperm(nb_samples)
@@ -294,10 +325,10 @@ class MLP:
                     num_classes=self.bias[-1].shape[0],
                 ).float()
                 if plot:
-                    plot_static(
+                    plot_contour(
                         self,
-                        ipt_batch,
-                        gt_one_hot_batch,
+                        inputs,
+                        gt,
                     )
                 activations, pre_activations = self._forward(ipt_batch)
                 softmax = activations[-1]
