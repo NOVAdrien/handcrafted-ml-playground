@@ -32,15 +32,13 @@ class AdaGrad:
         ) -> None:
         self.lr = lr
         self.eps = eps
-        self.sq_grad: Tensor | None = None
+        self.sq_grad: float | Tensor = 0.0
 
     def step(
             self,
             theta: Tensor,
             grad: Tensor,
         ) -> Tensor:
-        if self.sq_grad is None:
-            self.sq_grad = torch.zeros_like(grad)
         self.sq_grad = self.sq_grad + grad ** 2
         theta_new = theta - self.lr / (torch.sqrt(self.sq_grad) + self.eps) * grad
         return theta_new
